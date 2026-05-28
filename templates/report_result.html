@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Report Ready — {{ client.display_name }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <a href="{{ url_for('client_detail', client_id=client.id) }}" class="back-link">← {{ client.display_name }}</a>
+    <h1>Reports Generated</h1>
+    <p class="muted">Report date: {{ report.report_date }}</p>
+  </div>
+  <span class="pill pill-success"><span class="pill-dot"></span>Ready to download</span>
+</section>
+
+{% set sacs = report.calculations['sacs'] %}
+{% set tcc  = report.calculations['tcc'] %}
+
+<section class="kpi-grid">
+  <div class="kpi-tile kpi-green">
+    <div class="kpi-label">Monthly Excess</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(sacs.excess) }}</div>
+    <div class="kpi-sub">Inflow ${{ "{:,.0f}".format(sacs.inflow) }} − Outflow ${{ "{:,.0f}".format(sacs.outflow) }}</div>
+  </div>
+  <div class="kpi-tile">
+    <div class="kpi-label">Reserve Target</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(sacs.target) }}</div>
+    <div class="kpi-sub">6× outflow + deductibles</div>
+  </div>
+  <div class="kpi-tile kpi-amber">
+    <div class="kpi-label">Total Cashflow Capital</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(tcc.grand_total) }}</div>
+    <div class="kpi-sub">Retirement + Non-Ret + Trust</div>
+  </div>
+  <div class="kpi-tile kpi-red">
+    <div class="kpi-label">Liabilities</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(tcc.liabilities_total) }}</div>
+    <div class="kpi-sub">tracked separately</div>
+  </div>
+</section>
+
+<div class="card success-card">
+  <h2>Calculated Summary</h2>
+  <div class="summary-grid">
+    <div>
+      <h3>SACS</h3>
+      <ul>
+        <li><span class="muted">Inflow</span><strong>${{ "{:,.2f}".format(sacs.inflow) }}</strong></li>
+        <li><span class="muted">Outflow</span><strong>${{ "{:,.2f}".format(sacs.outflow) }}</strong></li>
+        <li><span class="muted">Monthly Excess</span><strong>${{ "{:,.2f}".format(sacs.excess) }}</strong></li>
+        <li><span class="muted">Private Reserve Target</span><strong>${{ "{:,.2f}".format(sacs.target) }}</strong></li>
+        <li><span class="muted">Private Reserve Balance</span><strong>${{ "{:,.2f}".format(sacs.private_reserve_balance) }}</strong></li>
+        <li><span class="muted">Schwab Brokerage Balance</span><strong>${{ "{:,.2f}".format(sacs.schwab_brokerage_balance) }}</strong></li>
+      </ul>
+    </div>
+    <div>
+      <h3>TCC</h3>
+      <ul>
+        <li><span class="muted">Client 1 Retirement</span><strong>${{ "{:,.2f}".format(tcc.client1_retirement_total) }}</strong></li>
+        <li><span class="muted">Client 2 Retirement</span><strong>${{ "{:,.2f}".format(tcc.client2_retirement_total) }}</strong></li>
+        <li><span class="muted">Non-Retirement</span><strong>${{ "{:,.2f}".format(tcc.non_retirement_total) }}</strong></li>
+        <li><span class="muted">Trust</span><strong>${{ "{:,.2f}".format(tcc.trust_value) }}</strong></li>
+        <li><span class="muted">Grand Total</span><strong>${{ "{:,.2f}".format(tcc.grand_total) }}</strong></li>
+        <li><span class="muted">Liabilities (separate)</span><strong>${{ "{:,.2f}".format(tcc.liabilities_total) }}</strong></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="download-actions">
+  <a href="{{ url_for('download_pdf', report_id=report.id, report_type='sacs') }}" class="btn btn-primary btn-lg">
+    Download SACS PDF
+  </a>
+  <a href="{{ url_for('download_pdf', report_id=report.id, report_type='tcc') }}" class="btn btn-primary btn-lg">
+    Download TCC PDF
+  </a>
+  <a href="{{ url_for('client_detail', client_id=client.id) }}" class="btn btn-lg">
+    Back to client
+  </a>
+</div>
+
+{% if canva_configured %}
+<div class="card" style="margin-top:1rem;">
+  <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem;">
+    <div>
+      <h2 style="margin-bottom:0.25rem;">Open in Canva (optional)</h2>
+      <p class="muted small" style="margin:0;">Upload the report to your Canva workspace and continue editing visually. PDF download remains the primary output.</p>
+    </div>
+    {% if canva_enabled %}
+      <div class="btn-group" id="canva-actions">
+        <button type="button" class="btn" data-canva-export="sacs" data-report-id="{{ report.id }}">
+          Send SACS to Canva
+        </button>
+        <button type="button" class="btn" data-canva-export="tcc" data-report-id="{{ report.id }}">
+          Send TCC to Canva
+        </button>
+      </div>
+    {% else %}
+      <a href="{{ url_for('canva_connect', next=request.path) }}" class="btn btn-primary">Connect Canva</a>
+    {% endif %}
+  </div>
+  <p id="canva-status" class="muted small" style="margin-top:0.75rem; display:none;"></p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% if canva_enabled %}
+{% block scripts %}
+<script>
+(function () {
+  const status = document.getElementById("canva-status");
+  function show(msg, isError = false) {
+    status.style.display = "block";
+    status.textContent = msg;
+    status.style.color = isError ? "var(--red-600)" : "var(--muted)";
+  }
+  document.querySelectorAll("[data-canva-export]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const type = btn.dataset.canvaExport;
+      const id = btn.dataset.reportId;
+      btn.disabled = true;
+      const originalLabel = btn.textContent;
+      btn.textContent = "Uploading…";
+      show("Uploading PDF to Canva — this can take a few seconds…");
+      try {
+        const res = await fetch(`/reports/${id}/canva/${type}`, { method: "POST" });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          show(data.error || "Canva export failed.", true);
+          return;
+        }
+        show("Opened in Canva — switch to the new tab to edit.");
+        if (data.edit_url) window.open(data.edit_url, "_blank", "noopener");
+      } catch (e) {
+        show(e.message || "Canva export failed.", true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}
+{% endif %}

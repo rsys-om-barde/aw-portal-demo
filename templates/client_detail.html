@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}{{ client.display_name }} — AW Portal{% endblock %}
+{% block content %}
+{% set is_inactive = (client.status == 'inactive') %}
+<section class="page-head">
+  <div>
+    <a href="{{ url_for('index') }}" class="back-link">← Clients</a>
+    <h1 style="display:flex; align-items:center; gap:0.6rem;">
+      {{ client.display_name }}
+      {% if is_inactive %}
+        <span class="pill pill-muted"><span class="pill-dot"></span>Inactive</span>
+      {% else %}
+        <span class="pill pill-success"><span class="pill-dot"></span>Active</span>
+      {% endif %}
+    </h1>
+    <p class="muted">
+      {{ client.client1_name }}{% if client.client1_age %} ({{ client.client1_age }}){% endif %}
+      {% if client.client2_name %} &nbsp;·&nbsp; {{ client.client2_name }}{% if client.client2_age %} ({{ client.client2_age }}){% endif %}{% endif %}
+    </p>
+  </div>
+  <div class="btn-group">
+    <a href="{{ url_for('client_edit', client_id=client.id) }}" class="btn">Edit Profile</a>
+    {% if is_inactive %}
+      <form action="{{ url_for('client_status', client_id=client.id) }}" method="post" style="display:inline; margin:0;">
+        <input type="hidden" name="status" value="active">
+        <button type="submit" class="btn">Mark Active</button>
+      </form>
+      <form action="{{ url_for('client_delete', client_id=client.id) }}" method="post"
+            style="display:inline; margin:0;"
+            onsubmit="return confirm('Permanently delete {{ client.display_name }}?\n\nThis removes all accounts and reports for this client and cannot be undone.');">
+        <button type="submit" class="btn" style="color:var(--red-600); border-color:#f5c6c6;">Delete</button>
+      </form>
+    {% else %}
+      <form action="{{ url_for('client_status', client_id=client.id) }}" method="post"
+            style="display:inline; margin:0;"
+            onsubmit="return confirm('Mark {{ client.display_name }} as Inactive?\n\nReport generation will be disabled until the client is reactivated.');">
+        <input type="hidden" name="status" value="inactive">
+        <button type="submit" class="btn">Mark Inactive</button>
+      </form>
+      <a href="{{ url_for('report_form', client_id=client.id) }}" class="btn btn-primary">Generate Report</a>
+    {% endif %}
+  </div>
+</section>
+
+{% set excess = client.monthly_inflow - client.monthly_outflow %}
+{% set target = client.private_reserve_target or (6 * client.monthly_outflow + (client.insurance_deductibles or 0)) %}
+<section class="kpi-grid">
+  <div class="kpi-tile kpi-green">
+    <div class="kpi-label">Monthly Inflow</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(client.monthly_inflow) }}</div>
+    {% if client.client1_inflow_share %}
+    <div class="kpi-sub">{{ client.client1_name }} ${{ "{:,.0f}".format(client.client1_inflow_share) }}{% if client.client2_name %} · {{ client.client2_name }} ${{ "{:,.0f}".format(client.client2_inflow_share or 0) }}{% endif %}</div>
+    {% endif %}
+  </div>
+  <div class="kpi-tile kpi-red">
+    <div class="kpi-label">Monthly Outflow</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(client.monthly_outflow) }}</div>
+    <div class="kpi-sub">expense budget</div>
+  </div>
+  <div class="kpi-tile kpi-amber">
+    <div class="kpi-label">Monthly Excess</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(excess) }}</div>
+    <div class="kpi-sub">automation potential</div>
+  </div>
+  <div class="kpi-tile">
+    <div class="kpi-label">Reserve Target</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(target) }}</div>
+    <div class="kpi-sub">6× outflow + deductibles</div>
+  </div>
+</section>
+
+<div class="grid-2">
+  <div class="card">
+    <h2>Client Information</h2>
+    <dl class="detail-list">
+      <dt>Client 1</dt>
+      <dd>{{ client.client1_name }}{% if client.client1_dob %} · DOB {{ client.client1_dob }}{% endif %}{% if client.client1_ssn_last4 %} · SSN ***{{ client.client1_ssn_last4 }}{% endif %}</dd>
+      {% if client.client2_name %}
+      <dt>Client 2</dt>
+      <dd>{{ client.client2_name }}{% if client.client2_dob %} · DOB {{ client.client2_dob }}{% endif %}{% if client.client2_ssn_last4 %} · SSN ***{{ client.client2_ssn_last4 }}{% endif %}</dd>
+      {% endif %}
+      <dt>Trust Property</dt>
+      <dd>{{ client.trust_address or '—' }}</dd>
+      <dt>Insurance Deductibles</dt>
+      <dd>${{ "{:,.0f}".format(client.insurance_deductibles or 0) }}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Accounts ({{ accounts|length }})</h2>
+    <ul class="account-list">
+      {% for a in accounts %}
+      <li>
+        <span class="badge badge-{{ a.category }}">{{ a.category|replace('_',' ') }}</span>
+        <span>{{ a.label or a.account_type }}</span>
+        {% if a.last_four %}<span class="muted small">····{{ a.last_four }}</span>{% endif %}
+        {% if a.category == 'liability' and a.interest_rate %}<span class="muted small">@ {{ a.interest_rate }}%</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+{% if reports %}
+<div class="card">
+  <h2>Recent Reports</h2>
+  <table class="data-table" style="box-shadow:none; border:none;">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Grand Total (TCC)</th>
+        <th>Monthly Excess (SACS)</th>
+        <th class="actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td><strong>{{ r.report_date }}</strong></td>
+        <td>${{ "{:,.0f}".format(r.grand_total) }}</td>
+        <td>${{ "{:,.0f}".format(r.monthly_excess) }}</td>
+        <td class="actions">
+          <a href="{{ url_for('report_result', report_id=r.id) }}" class="btn btn-sm">Open</a>
+          <a href="{{ url_for('download_pdf', report_id=r.id, report_type='sacs') }}" class="btn btn-sm">SACS PDF</a>
+          <a href="{{ url_for('download_pdf', report_id=r.id, report_type='tcc') }}" class="btn btn-sm">TCC PDF</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

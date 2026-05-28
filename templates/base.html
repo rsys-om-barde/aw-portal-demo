@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}AW Client Report Portal{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{{ url_for('index') }}" class="logo">
+        <span class="logo-mark">EF</span>
+        <span class="logo-text">Client Report Portal</span>
+      </a>
+      <nav>
+        <a href="{{ url_for('index') }}">Clients</a>
+        {% if canva_status and canva_status.configured %}
+          {% if canva_status.connected %}
+            <span class="pill pill-success" title="Canva connected"><span class="pill-dot"></span>Canva</span>
+            <form action="{{ url_for('canva_disconnect') }}" method="post" style="display:inline; margin:0;">
+              <button class="btn btn-sm" type="submit">Disconnect</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('canva_connect', next=request.path) }}" class="btn btn-sm">Connect Canva</a>
+          {% endif %}
+        {% endif %}
+        <a href="{{ url_for('client_new') }}" class="btn btn-sm">+ Add Client</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="container">AW Client Report Portal — Demo (PRD v1.0)</div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

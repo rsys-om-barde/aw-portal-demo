@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{% if client %}Edit{% else %}New{% endif %} Client — AW Portal{% endblock %}
+{% block content %}
+<section class="page-head">
+  <a href="{{ url_for('index') }}" class="back-link">← Clients</a>
+  <h1>{% if client %}Edit{% else %}New{% endif %} Client Profile</h1>
+  <p class="muted">One-time setup — static data pre-fills quarterly reports.</p>
+</section>
+
+<form id="client-form" class="card form-card">
+  <input type="hidden" id="client-id" value="{{ client.id if client else '' }}">
+
+  <fieldset>
+    <legend>General</legend>
+    <div class="form-row">
+      <label>Display Name <input name="display_name" required value="{{ client.display_name if client else '' }}"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Client 1</legend>
+    <div class="form-grid">
+      <label>Name <input name="client1_name" required value="{{ client.client1_name if client else '' }}"></label>
+      <label>DOB <input type="date" name="client1_dob" value="{{ client.client1_dob if client else '' }}"></label>
+      <label>SSN Last 4 <input name="client1_ssn_last4" maxlength="4" value="{{ client.client1_ssn_last4 if client else '' }}"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Client 2 (optional)</legend>
+    <div class="form-grid">
+      <label>Name <input name="client2_name" value="{{ client.client2_name if client else '' }}"></label>
+      <label>DOB <input type="date" name="client2_dob" value="{{ client.client2_dob if client else '' }}"></label>
+      <label>SSN Last 4 <input name="client2_ssn_last4" maxlength="4" value="{{ client.client2_ssn_last4 if client else '' }}"></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>SACS — Static</legend>
+    <div class="form-grid">
+      <label>Monthly Inflow (after tax) <input type="number" step="0.01" name="monthly_inflow" required value="{{ client.monthly_inflow if client else '15000' }}"></label>
+      <label>Client 1 Inflow Share <input type="number" step="0.01" name="client1_inflow_share" value="{{ client.client1_inflow_share if client else '8000' }}"></label>
+      <label>Client 2 Inflow Share <input type="number" step="0.01" name="client2_inflow_share" value="{{ client.client2_inflow_share if client else '7000' }}"></label>
+      <label>Monthly Outflow (expense budget) <input type="number" step="0.01" name="monthly_outflow" required value="{{ client.monthly_outflow if client else '12000' }}"></label>
+      <label>Insurance Deductibles (total) <input type="number" step="0.01" name="insurance_deductibles" value="{{ client.insurance_deductibles if client else '5000' }}"></label>
+      <label>Reserve Target Override <input type="number" step="0.01" name="private_reserve_target" value="{{ client.private_reserve_target if client and client.private_reserve_target else '' }}" placeholder="Auto: 6× expenses + deductibles"></label>
+    </div>
+    <label>Trust Property Address <input name="trust_address" value="{{ client.trust_address if client else '' }}"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Account Structure</legend>
+    <div id="accounts-container"></div>
+    <button type="button" class="btn btn-sm" id="add-account-btn">+ Add Account</button>
+  </fieldset>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Save Client</button>
+    <a href="{{ url_for('index') }}" class="btn">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_ACCOUNTS = {{ accounts | tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/client_form.js') }}"></script>
+{% endblock %}

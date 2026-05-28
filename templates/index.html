@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Clients — AW Portal{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>Clients</h1>
+    <p class="muted">Manage client profiles and generate quarterly SACS &amp; TCC reports.</p>
+  </div>
+  <a href="{{ url_for('client_new') }}" class="btn btn-primary">+ Add Client</a>
+</section>
+
+{% if clients %}
+{# Dashboard summary tiles #}
+{% set active_clients = clients | selectattr('status', 'ne', 'inactive') | list %}
+{% set total_inflow  = active_clients | sum(attribute='monthly_inflow') %}
+{% set total_outflow = active_clients | sum(attribute='monthly_outflow') %}
+{% set with_reports  = clients | selectattr('last_report_date') | list | length %}
+<section class="kpi-grid">
+  <div class="kpi-tile">
+    <div class="kpi-label">Active Clients</div>
+    <div class="kpi-value">{{ active_clients | length }}</div>
+    <div class="kpi-sub">{{ clients | length }} total · {{ with_reports }} with reports</div>
+  </div>
+  <div class="kpi-tile kpi-green">
+    <div class="kpi-label">Combined Monthly Inflow</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(total_inflow) }}</div>
+    <div class="kpi-sub">across {{ clients | length }} households</div>
+  </div>
+  <div class="kpi-tile kpi-red">
+    <div class="kpi-label">Combined Monthly Outflow</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(total_outflow) }}</div>
+    <div class="kpi-sub">budgeted spend</div>
+  </div>
+  <div class="kpi-tile kpi-amber">
+    <div class="kpi-label">Combined Excess</div>
+    <div class="kpi-value">${{ "{:,.0f}".format(total_inflow - total_outflow) }}</div>
+    <div class="kpi-sub">monthly automation potential</div>
+  </div>
+</section>
+
+<table class="data-table">
+  <thead>
+    <tr>
+      <th>Client</th>
+      <th>Monthly Inflow</th>
+      <th>Monthly Outflow</th>
+      <th>Last Report</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for c in clients %}
+    {% set is_inactive = (c.status == 'inactive') %}
+    <tr style="{% if is_inactive %}opacity:0.65;{% endif %}">
+      <td>
+        <a href="{{ url_for('client_detail', client_id=c.id) }}">
+          <strong>{{ c.display_name }}</strong>
+        </a>
+        {% if is_inactive %}
+          <span class="pill pill-muted" style="margin-left:0.5rem;"><span class="pill-dot"></span>Inactive</span>
+        {% endif %}
+        {% if c.client1_name %}<div class="muted small">{{ c.client1_name }}{% if c.client2_name %} &amp; {{ c.client2_name }}{% endif %}</div>{% endif %}
+      </td>
+      <td>${{ "{:,.0f}".format(c.monthly_inflow) }}</td>
+      <td>${{ "{:,.0f}".format(c.monthly_outflow) }}</td>
+      <td>
+        {% if c.last_report_date %}
+          <span class="pill pill-success"><span class="pill-dot"></span>{{ c.last_report_date }}</span>
+        {% else %}
+          <span class="pill pill-muted"><span class="pill-dot"></span>No reports</span>
+        {% endif %}
+      </td>
+      <td class="actions">
+        {% if is_inactive %}
+          <span class="muted small">read-only</span>
+        {% else %}
+          <a href="{{ url_for('report_form', client_id=c.id) }}" class="btn btn-sm btn-primary">Generate Report</a>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty-state">
+  <h3>No clients yet</h3>
+  <p>Add your first client or reload the page — a sample client is seeded automatically on first run so you can explore the SACS and TCC reports immediately.</p>
+  <a href="{{ url_for('client_new') }}" class="btn btn-primary">+ Add your first client</a>
+</div>
+{% endif %}
+{% endblock %}
